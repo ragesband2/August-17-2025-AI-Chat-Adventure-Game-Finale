@@ -1,0 +1,616 @@
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chat Adventure Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            color: white;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .hud-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Core Status Elements */
+        .status-bar {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .status-item {
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 8px;
+            padding: 8px 12px;
+            min-width: 120px;
+            backdrop-filter: blur(5px);
+        }
+
+        .health-bar, .shield-bar, .stamina-bar, .mana-bar, .oxygen-bar {
+            height: 8px;
+            background: #333;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .health-fill { background: #ff4757; }
+        .shield-fill { background: #3742fa; }
+        .stamina-fill { background: #ffa502; }
+        .mana-fill { background: #5352ed; }
+        .oxygen-fill { background: #00d2d3; }
+
+        /* Combat Elements */
+        .combat-hud {
+            position: absolute;
+            bottom: 120px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 12px;
+            padding: 15px;
+            backdrop-filter: blur(10px);
+        }
+
+        .weapon-display {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .ammo-counter {
+            background: #ff4757;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        /* Navigation Elements */
+        .navigation-hud {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 12px;
+            padding: 15px;
+            backdrop-filter: blur(10px);
+        }
+
+        .minimap {
+            width: 150px;
+            height: 150px;
+            background: #111;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .compass {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Character Elements */
+        .character-hud {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 12px;
+            padding: 15px;
+            backdrop-filter: blur(10px);
+        }
+
+        .inventory-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 5px;
+        }
+
+        .inventory-slot {
+            width: 40px;
+            height: 40px;
+            background: #333;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        /* Contextual Elements */
+        .interaction-prompt {
+            position: absolute;
+            bottom: 200px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px 20px;
+            border-radius: 8px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .interaction-prompt.show {
+            opacity: 1;
+        }
+
+        /* Game State Elements */
+        .game-state {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 20px;
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+        }
+
+        /* Modern Elements */
+        .diegetic-ui {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            border-radius: 12px;
+            backdrop-filter: blur(5px);
+            max-width: 600px;
+            width: 90%;
+        }
+
+        /* Chat Interface */
+        .chat-interface {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 200px;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+        }
+
+        .message {
+            margin-bottom: 10px;
+            padding: 8px 12px;
+            border-radius: 8px;
+            max-width: 80%;
+        }
+
+        .player-message {
+            background: #3742fa;
+            margin-left: auto;
+        }
+
+        .npc-message {
+            background: #2ed573;
+        }
+
+        .chat-input-area {
+            padding: 15px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .chat-input {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+
+        .send-btn {
+            padding: 10px 20px;
+            background: #3742fa;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+        }
+
+        .level-indicator {
+            position: absolute;
+            top: 50%;
+            right: 20px;
+            transform: translateY(-50%);
+            background: rgba(0, 0, 0, 0.6);
+            padding: 15px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            text-align: center;
+        }
+
+        .progress-ring {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <!-- HUD Overlay -->
+        <div class="hud-overlay">
+            <!-- Core Status Bars -->
+            <div class="status-bar">
+                <div class="status-item">
+                    <div>Health</div>
+                    <div class="health-bar">
+                        <div class="health-fill" style="width: 85%"></div>
+                    </div>
+                </div>
+                <div class="status-item">
+                    <div>Shield</div>
+                    <div class="shield-bar">
+                        <div class="shield-fill" style="width: 60%"></div>
+                    </div>
+                </div>
+                <div class="status-item">
+                    <div>Stamina</div>
+                    <div class="stamina-bar">
+                        <div class="stamina-fill" style="width: 75%"></div>
+                    </div>
+                </div>
+                <div class="status-item">
+                    <div>Mana</div>
+                    <div class="mana-bar">
+                        <div class="mana-fill" style="width: 45%"></div>
+                    </div>
+                </div>
+                <div class="status-item">
+                    <div>Oxygen</div>
+                    <div class="oxygen-bar">
+                        <div class="oxygen-fill" style="width: 100%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Combat HUD -->
+            <div class="combat-hud">
+                <div class="weapon-display">
+                    <div class="weapon-icon">🔫</div>
+                    <div class="weapon-name">Pistol</div>
+                    <div class="fire-mode">Auto</div>
+                    <div class="ammo-counter">12/24</div>
+                </div>
+                <div class="cooldown-timers" style="margin-top: 10px;">
+                    <div style="display: inline-block; margin-right: 15px;">Ability 1: <span id="ability1-cooldown">Ready</span></div>
+                    <div style="display: inline-block;">Ability 2: <span id="ability2-cooldown">3s</span></div>
+                </div>
+            </div>
+
+            <!-- Navigation HUD -->
+            <div class="navigation-hud">
+                <div class="minimap">
+                    <div class="compass">N</div>
+                </div>
+                <div style="text-align: center; margin-top: 10px;">Objective: Find the artifact</div>
+                <div style="text-align: center; margin-top: 5px;">Distance: 250m</div>
+            </div>
+
+            <!-- Character HUD -->
+            <div class="character-hud">
+                <div class="character-portrait">👤</div>
+                <div class="inventory-grid">
+                    <div class="inventory-slot">🗡️</div>
+                    <div class="inventory-slot">🛡️</div>
+                    <div class="inventory-slot">💎</div>
+                    <div class="inventory-slot">🔮</div>
+                    <div class="inventory-slot">⚙️</div>
+                    <div class="inventory-slot">📜</div>
+                    <div class="inventory-slot">🧪</div>
+                    <div class="inventory-slot">🔥</div>
+                </div>
+            </div>
+
+            <!-- Interaction Prompt -->
+            <div class="interaction-prompt" id="interactionPrompt">
+                Press E to interact with the ancient statue
+            </div>
+
+            <!-- Game State -->
+            <div class="game-state">
+                <div>Score: 1250</div>
+                <div>Kills: 12 | Deaths: 3</div>
+                <div>Time: 02:34</div>
+            </div>
+
+            <!-- Level Indicator -->
+            <div class="level-indicator">
+                <div class="progress-ring">
+                    <svg viewBox="0 0 36 36">
+                        <path class="circle-bg"
+                              stroke="#333"
+                              stroke-width="3"
+                              fill="none"
+                              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                        <path class="circle-progress"
+                              stroke="#3742fa"
+                              stroke-width="3"
+                              fill="none"
+                              stroke-linecap="round"
+                              stroke-dasharray="75, 100"
+                              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                    </svg>
+                </div>
+                <div>Level 7</div>
+                <div>Next: 850 XP</div>
+            </div>
+
+            <!-- Diegetic UI -->
+            <div class="diegetic-ui" id="diegeticUI" style="display: none;">
+                <h2>Ancient Artifact Found!</h2>
+                <p>You've discovered a powerful relic that boosts your abilities.</p>
+                <button onclick="closeDiegeticUI()">Continue</button>
+            </div>
+        </div>
+
+        <!-- Chat Interface -->
+        <div class="chat-interface">
+            <div class="chat-messages" id="chatMessages">
+                <div class="message npc-message">
+                    <strong>NPC Guide:</strong> Welcome to the Ancient Realm! I am your guide through this mysterious world.
+                </div>
+                <div class="message player-message">
+                    Hello there! What do I need to do?
+                </div>
+                <div class="message npc-message">
+                    <strong>NPC Guide:</strong> Your mission is to find the lost artifacts scattered across the realm. Each one will grant you new powers.
+                </div>
+            </div>
+            <div class="chat-input-area">
+                <input type="text" class="chat-input" placeholder="Type your message..." id="chatInput">
+                <button class="send-btn" onclick="sendMessage()">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game state variables
+        let currentLevel = 7;
+        let experiencePoints = 650;
+        let nextLevelXP = 850;
+        
+        // NPC dialogues
+        const npcDialogues = {
+            welcome: "Welcome to the Ancient Realm! I am your guide through this mysterious world.",
+            mission: "Your mission is to find the lost artifacts scattered across the realm. Each one will grant you new powers.",
+            hint: "Try exploring the northern caves first. I sense powerful energy there.",
+            encouragement: "You're doing great! Keep exploring and don't give up!",
+            artifactFound: "Excellent! You found the Crystal of Wisdom. This will enhance your perception abilities."
+        };
+
+        // Sound effects
+        const sounds = {
+            interaction: new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA=='),
+            levelUp: new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA=='),
+            itemPickup: new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==')
+        };
+
+        // Initialize game
+        function initGame() {
+            showInteractionPrompt("Press E to interact with the ancient statue");
+            updateLevelProgress();
+            
+            // Simulate some game events
+            setTimeout(() => {
+                showDiegeticUI("Ancient Statue", "This statue seems to be speaking in an ancient language...");
+            }, 3000);
+            
+            setTimeout(() => {
+                addChatMessage("NPC Guide", "Did you hear what the statue said? It mentioned something about a hidden cave to the north.");
+            }, 5000);
+        }
+
+        // Show interaction prompt
+        function showInteractionPrompt(text) {
+            const prompt = document.getElementById('interactionPrompt');
+            prompt.textContent = text;
+            prompt.classList.add('show');
+            
+            setTimeout(() => {
+                prompt.classList.remove('show');
+            }, 3000);
+        }
+
+        // Show diegetic UI
+        function showDiegeticUI(title, description) {
+            const ui = document.getElementById('diegeticUI');
+            ui.querySelector('h2').textContent = title;
+            ui.querySelector('p').textContent = description;
+            ui.style.display = 'block';
+            
+            // Play sound effect
+            playSound('interaction');
+        }
+
+        // Close diegetic UI
+        function closeDiegeticUI() {
+            document.getElementById('diegeticUI').style.display = 'none';
+        }
+
+        // Send chat message
+        function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const message = input.value.trim();
+            
+            if (message) {
+                addChatMessage("You", message);
+                input.value = "";
+                
+                // Simulate NPC response
+                setTimeout(() => {
+                    const responses = [
+                        "Interesting thought. Let me think about that...",
+                        "That's a good point! Have you considered...",
+                        "I see what you mean. Perhaps you should try...",
+                        npcDialogues.hint,
+                        npcDialogues.encouragement
+                    ];
+                    
+                    const randomResponse = responses[Math.floor(Math.random() * responses.length)];
+                    addChatMessage("NPC Guide", randomResponse);
+                    
+                    // Sometimes trigger special events
+                    if (Math.random() > 0.7) {
+                        setTimeout(() => {
+                            showDiegeticUI("Artifact Discovered!", "You found a glowing crystal!");
+                            addChatMessage("NPC Guide", npcDialogues.artifactFound);
+                            gainExperience(50);
+                        }, 2000);
+                    }
+                }, 1000);
+            }
+        }
+
+        // Add chat message
+        function addChatMessage(sender, message) {
+            const messagesContainer = document.getElementById('chatMessages');
+            const messageElement = document.createElement('div');
+            messageElement.className = `message ${sender === "You" ? "player-message" : "npc-message"}`;
+            messageElement.innerHTML = `<strong>${sender}:</strong> ${message}`;
+            messagesContainer.appendChild(messageElement);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            
+            // Verbalize the message
+            verbalizeMessage(message);
+        }
+
+        // Verbalize message (text-to-speech simulation)
+        function verbalizeMessage(message) {
+            // In a real implementation, this would use Web Speech API
+            console.log(`Verbalizing: "${message}"`);
+            
+            // Simulate speech with audio feedback
+            playSound('interaction');
+        }
+
+        // Play sound effect
+        function playSound(soundName) {
+            if (sounds[soundName]) {
+                sounds[soundName].play().catch(e => console.log("Audio play failed:", e));
+            }
+        }
+
+        // Gain experience points
+        function gainExperience(amount) {
+            experiencePoints += amount;
+            checkLevelUp();
+            updateLevelProgress();
+        }
+
+        // Check for level up
+        function checkLevelUp() {
+            if (experiencePoints >= nextLevelXP) {
+                currentLevel++;
+                experiencePoints -= nextLevelXP;
+                nextLevelXP = Math.floor(nextLevelXP * 1.5);
+                
+                // Show level up notification
+                showLevelUpNotification();
+                playSound('levelUp');
+                
+                // Add to chat
+                addChatMessage("System", `Congratulations! You reached Level ${currentLevel}!`);
+                
+                // Check again for multiple level ups
+                checkLevelUp();
+            }
+        }
+
+        // Show level up notification
+        function showLevelUpNotification() {
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.textContent = `Level Up! You are now Level ${currentLevel}`;
+            notification.style.cssText = 'position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #3742fa; color: white; padding: 20px; border-radius: 10px; z-index: 1000; font-size: 24px;';
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+
+        // Update level progress ring
+        function updateLevelProgress() {
+            const progressPercent = (experiencePoints / nextLevelXP) * 100;
+            const circleProgress = document.querySelector('.circle-progress');
+            const circumference = 2 * Math.PI * 16; // radius = 16
+            const offset = circumference - (progressPercent / 100) * circumference;
+            
+            circleProgress.style.strokeDashoffset = offset;
+            
+            // Update text
+            document.querySelector('.level-indicator div:nth-child(2)').textContent = `Level ${currentLevel}`;
+            document.querySelector('.level-indicator div:nth-child(3)').textContent = `Next: ${nextLevelXP - experiencePoints} XP`;
+        }
+
+        // Handle Enter key in chat input
+        document.getElementById('chatInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        // Initialize the game when page loads
+        window.addEventListener('load', initGame);
+    </script>
+</body>
+</html>
